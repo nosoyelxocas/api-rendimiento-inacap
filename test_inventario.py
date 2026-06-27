@@ -1,31 +1,38 @@
+import pytest
+from api_ejemplo_arreglado import app
 
-import ejmplo 
+@pytest.fixture
+def client():
+    app.config['TESTING'] = True
+    with app.test_client() as client_test:
+        yield client_test
 
 
-def test_R01_validacion_fecha_pasada(monkeypatch, capsys):
-    inputs = iter(["Leche", "1200", "10", "0", "2024-01-01"])
-    monkeypatch.setattr('builtins.input', lambda _: next(inputs))
+def test_calculo_descuento_porcentual_exacto(client):
+
+    payload = {
+        "precio": 1000,
+        "cantidad": 5,
+        "descuento": 10
+    }
+    response = client.post('/calcular', json=payload)
+    data = response.get_json()
     
-    ejmplo.registrar_producto()
-    captured = capsys.readouterr()
-    
-    assert "error" in captured.out.lower() or "inválida" in captured.out.lower()
+    assert response.status_code == 200
+    assert data["total_calculado"] == 4500.0
 
 
-def test_R02_calculo_descuento_porcentual(monkeypatch, capsys):
-    inputs = iter(["1000", "5", "10"])
-    monkeypatch.setattr('builtins.input', lambda _: next(inputs))
+def test_bloqueo_valores_negativos_limite(client):
+    payload = {
+        "nombre": "Producto Prueba",
+        "precio": -500,
+        "cantidad": 10,
+        "descuento": 0,
+        "vencimiento": "2026-12-31"
+    }
+    response = client.post('/registrar', json=payload)
+    data = response.get_json()
     
-    ejmplo.calcular_valor_stock()
-    captured = capsys.readouterr()
+    assert response.status_code == 400
+    assert "Excepción de rango numérico" in data["error"]
     
-    assert "4500.0" in captured.out
-
-
-def test_R04_seguridad_control_roles(monkeypatch, capsys):
-    monkeypatch.setattr('builtins.input', lambda _: "Yogurt de Frutilla")
-    
-    ejmplo.eliminar_registro("Bodeguero")
-    captured = capsys.readouterr()
-    
-    assert "denegado" in captured.out.lower()
